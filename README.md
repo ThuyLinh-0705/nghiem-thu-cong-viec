@@ -4,7 +4,7 @@ Web app quản lý **hồ sơ nghiệm thu công việc xây dựng**, chạy tr
 
 Mỗi đợt nghiệm thu đi qua 3 bước:
 
-> **Nhập kết quả kiểm tra** → **Máy tự soát lỗi** (có thể nhờ thêm AI soát lại) → **Xuất PDF** 3 biên bản lên Google Drive
+> **Nhập kết quả kiểm tra** → **Máy tự soát lỗi** (có thể nhờ thêm AI soát lại) → **Xuất PDF** 3 biên bản, tải thẳng về máy (kèm bản sao trên Google Drive nếu có quyền)
 
 Bài tập nhóm 9, môn *Ứng dụng AI trong quản lý xây dựng*.
 
@@ -16,7 +16,9 @@ Bài tập nhóm 9, môn *Ứng dụng AI trong quản lý xây dựng*.
 |---|---|
 | Tự đánh số đợt | Mã đợt tăng dần: `NT0001`, `NT0002`… (tiền tố đặt trong sheet `CAU_HINH`) |
 | Kiểm tra quy tắc | Báo **lỗi** và **cảnh báo** trước khi lưu (xem mục [Quy tắc kiểm tra](#-quy-tắc-kiểm-tra)) |
-| In PDF | 1 file gồm 3 biên bản: Phiếu yêu cầu nghiệm thu (mẫu 010), Biên bản kiểm tra (mẫu 016/017/018), Biên bản nghiệm thu công việc (mẫu 011) |
+| Xuất PDF | 1 file gồm 3 biên bản: Phiếu yêu cầu nghiệm thu (mẫu 010), Biên bản kiểm tra (mẫu 016/017/018), Biên bản nghiệm thu công việc (mẫu 011). Tự tải về máy, có nút Tải lại và Xem & in; không cần quyền Drive |
+| Tích tất cả đạt | 1 ô tích đánh Đạt cho mọi tiêu chí; kết luận Đạt / Không đạt tự hiện theo kết quả từng mục |
+| Ngày dd/mm/yyyy | Ô ngày hiện và gõ dạng 15/12/2026 (Sheet vẫn lưu 2026-12-15) |
 | AI soát lỗi | Claude đọc lại đợt nghiệm thu, chỉ ra chỗ quy tắc máy không bắt được |
 | Nhật ký | Ghi lại mọi lần tạo, sửa, huỷ, in: ai làm, lúc nào, đổi gì |
 | Theo vị trí | Bảng vị trí × loại công việc, thấy ngay chỗ nào đã/chưa nghiệm thu |
@@ -30,7 +32,7 @@ Bài tập nhóm 9, môn *Ứng dụng AI trong quản lý xây dựng*.
 | 📋 | Danh sách đợt | Lọc, tìm kiếm, mở đợt |
 | 📍 | Theo vị trí | Ma trận vị trí × loại công việc theo thứ tự thi công |
 | 📅 | Lịch | Lịch nghiệm thu theo tháng |
-| ✏️ | Nhập đợt | Nhập/sửa đợt, đánh dấu Đạt/Không đạt từng mục, lưu, AI soát lỗi, tạo PDF |
+| ✏️ | Nhập đợt | Nhập/sửa đợt, đánh dấu Đạt/Không đạt từng mục (hoặc tích Tất cả đạt), kết luận tự động, lưu, AI soát lỗi, xuất PDF |
 | 📚 | Danh mục | Nhân sự, hạng mục, loại công việc, mục kiểm tra |
 | 🕘 | Nhật ký | 300 thay đổi mới nhất |
 
@@ -47,7 +49,7 @@ Bài tập nhóm 9, môn *Ứng dụng AI trong quản lý xây dựng*.
 | `M0-Api.gs` | M0 – Nền | Cổng chung `api(hanhDong, thamSo)`: giao diện chỉ gọi duy nhất hàm này, trả `{ok, data}` hoặc `{ok:false, loi}` |
 | `M0-KhoiTao.gs` | M0 – Nền | Tạo/kiểm tra 7 bảng, định dạng cột, menu **Hồ sơ KCS** trong Google Sheet |
 | `M1-NghiemThu.gs` | M1 – Dữ liệu | Lưu đợt, đánh số, kiểm tra quy tắc, nhật ký, danh mục, thống kê, nạp dữ liệu mẫu |
-| `M2-InPdf.gs` | M2 – In ấn | Đổ dữ liệu vào 3 mẫu biên bản dạng HTML → đổi sang PDF → lưu Drive |
+| `M2-InPdf.gs` | M2 – In ấn | Đổ dữ liệu vào 3 mẫu biên bản dạng HTML → đổi sang PDF → gửi về web app để tải về máy, lưu bản sao Drive nếu có quyền |
 | `M3-AI.gs` | M3 – AI | Gọi Claude soát lỗi, trả kết quả theo khuôn JSON cố định |
 | `Index.html` | Giao diện | 7 màn hình, gọi máy chủ qua `google.script.run.api(...)` |
 | `HUONG_DAN_CAI_DAT.md` | Tài liệu | Hướng dẫn cài đặt từng bước |
@@ -63,7 +65,8 @@ flowchart LR
   M1 --> CFG["M0-Config.gs<br/>docBang / docCauHinh"]
   M2 --> CFG
   CFG --> SHEET[("Google Sheet<br/>7 bảng")]
-  M2 --> DRIVE[("Google Drive<br/>thư mục PDF")]
+  M2 --> MAY["Tải PDF về máy"]
+  M2 -.->|nếu có quyền| DRIVE[("Google Drive<br/>thư mục PDF")]
   M3 --> CLAUDE(["Claude API"])
 ```
 
@@ -89,7 +92,7 @@ Dòng 1 của mỗi sheet là tên cột. **Không tự đổi tên cột.** Mu�
 | `MUC_KIEM_TRA` | MA_MKT, MA_LCV, THU_TU, NOI_DUNG, YEU_CAU, PHUONG_PHAP, TRANG_THAI |
 | `NHAT_KY` | THOI_GIAN, NGUOI_DUNG, HANH_DONG, BANG, MA_BAN_GHI, NOI_DUNG |
 
-**Quy ước:** ngày ghi `năm-tháng-ngày` (ví dụ `2026-12-15`), giờ ghi `08h30`.
+**Quy ước:** trong Sheet, ngày ghi `năm-tháng-ngày` (ví dụ `2026-12-15`); trên web app ngày hiện và gõ dạng `15/12/2026`, giờ ghi `08h30`.
 
 **Trạng thái đợt:** Nháp → Có lỗi / Đã kiểm tra → Đã xuất PDF (hoặc Đã huỷ). Sửa đợt đã in thì trạng thái quay về *Đã kiểm tra* và nhật ký ghi "CẦN IN LẠI PDF".
 

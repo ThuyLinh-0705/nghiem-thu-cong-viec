@@ -114,7 +114,7 @@ function docBang(ten) {
 
 /**
  * Đọc bảng CAU_HINH (2 cột KHOA | GIA_TRI), trả về đối tượng tra cứu.
- * Ví dụ: { TEN_DU_AN: 'Khu đô thị mới Hoàng Gia', ... }
+ * Ví dụ: { TEN_DU_AN: 'Dự án mẫu ABC (giả định)', ... }
  * @return {Object}
  */
 function docCauHinh() {

@@ -69,7 +69,7 @@ Mỗi chỗ đã sửa trong 2 file M0 đều có ghi chú `[Cập nhật]`, tì
 
 ## Kịch bản chạy thử (ngày 9–10)
 
-1. Tạo đợt **Ván khuôn – Móng M1**, bấm "Đánh dấu tất cả Đạt", rồi Kiểm tra & lưu → trạng thái *Đã kiểm tra* → Tạo PDF.
+1. Tạo đợt **Ván khuôn – Móng M1**, tích ô "Tất cả tiêu chí Đạt" (kết luận tự hiện Đạt), rồi Kiểm tra & lưu → trạng thái *Đã kiểm tra* → Tạo PDF.
 2. Tạo đợt **Đổ bê tông – Móng M1** khi chưa có đợt Cốt thép → phải thấy cảnh báo trình tự.
 3. Cố ý nhập sai: ngày KCS sau ngày nghiệm thu, giờ `7h`, một mục Không đạt nhưng kết luận Đạt → phải thấy đủ lỗi, nút Tạo PDF bị khoá.
 4. Sửa vị trí của đợt đã in → trạng thái quay lại *Đã kiểm tra*, xem nhật ký.

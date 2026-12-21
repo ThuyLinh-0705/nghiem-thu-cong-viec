@@ -54,8 +54,8 @@ const COT_DANG_CHU = ['MA_NS', 'MA_HM', 'MA_LCV', 'MA_DOT', 'MA_MKT', 'SO_DIEN_T
 
 /** Giá trị mặc định cho CAU_HINH - chỉ ghi khi bảng CAU_HINH chưa có dữ liệu. */
 const CAU_HINH_MAC_DINH = [
-  ['TEN_DU_AN',    'Khu Đô Thị Mới Hoàng Gia',         'Tên dự án in trên biên bản'],
-  ['TEN_NHA_THAU', 'Công ty CP XD TM Hoàng Gia',       'Tên nhà thầu thi công'],
+  ['TEN_DU_AN',    'Dự án mẫu ABC (giả định)',         'Tên dự án in trên biên bản'],
+  ['TEN_NHA_THAU', 'Công ty Xây dựng mẫu ABC (giả định)', 'Tên nhà thầu thi công'],
   ['TEN_CDT',      '',                                 'Chưa xác định - nhập tên Chủ đầu tư'],
   ['TEN_TVGS',     '',                                 'Chưa xác định - nhập tên đơn vị TVGS'],
   ['TIEN_TO_MA_DOT', 'NT',                             'Tiền tố mã đợt nghiệm thu, ví dụ NT0001']

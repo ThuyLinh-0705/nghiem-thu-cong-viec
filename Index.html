@@ -96,6 +96,14 @@ label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:60
 .msg{border-radius:11px;padding:9px 12px;font-size:13px;margin-top:6px}
 .m-err{background:var(--do-nhat);color:#8F1D14}.m-warn{background:var(--vang-nhat);color:#6B4600}.m-ok{background:var(--la-nhat);color:#14532D}.m-info{background:var(--xanh-nhat);color:#174A94}
 .ck td{padding:6px 8px}.ck td.c{text-align:center}
+/* Ô ngày dd/mm/yyyy + nút mở lịch */
+.ngay{display:flex;gap:6px;position:relative}.ngay .btn{min-width:42px;padding:4px 8px;font-size:16px}
+.ngay .an{position:absolute;right:0;bottom:0;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+/* Ô tích tất cả đạt + kết luận tự động */
+.tatca{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:var(--la-nhat);border:1px solid #9FDDBF;font-weight:700;color:var(--la-dam);cursor:pointer;font-size:14px}
+.tatca input{width:18px;height:18px}
+.kl{display:flex;align-items:center;min-height:38px;padding:8px 12px;border-radius:11px;font-size:15px;font-weight:700;background:#F4F2F8;color:var(--mo);border:1px dashed #D5D0E2}
+.kl.kl-dat{background:var(--la-nhat);color:var(--la-dam);border:1px solid #9FDDBF}.kl.kl-ko{background:var(--do-nhat);color:var(--do-dam);border:1px solid #F2B8B2}
 .toast{position:fixed;right:20px;bottom:20px;background:#3B3355;color:#fff;padding:12px 16px;border-radius:14px;font-size:13px;display:none;max-width:380px;z-index:9;box-shadow:var(--bong-noi)}
 .busy{position:fixed;inset:0;background:rgba(253,250,255,.6);display:none;align-items:center;justify-content:center;z-index:8;font-weight:700;color:var(--tim-dam)}
 .tag{font-size:11px;background:var(--vang-nhat);color:#6B4600;border:1px dashed #E5C46B;border-radius:6px;padding:1px 6px;font-weight:600}
@@ -150,6 +158,26 @@ function baoLoi(e) { toast('Lỗi: ' + (e.message || e), 7000); console.error(e)
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function fmt(d) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (d || ''); }
 const $ = id => document.getElementById(id);
+/* Ngày: lưu dạng 2026-12-15 trong Sheet, hiện và gõ dạng 15/12/2026 */
+function vn(s) { return String(s == null ? '' : s).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1'); }
+function iso(s) {
+  s = String(s || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(s);
+  if (!m) return s;
+  const n = +m[1], t = +m[2], y = +m[3], x = new Date(y, t - 1, n);
+  return x.getFullYear() === y && x.getMonth() === t - 1 && x.getDate() === n
+    ? y + '-' + String(t).padStart(2, '0') + '-' + String(n).padStart(2, '0') : s;
+}
+function oNgay(id, v) {
+  return `<span class="ngay"><input id="${id}" value="${esc(fmt(v))}" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" oninput="goNgay(this)">` +
+    `<button type="button" class="btn" title="Chọn trên lịch" onclick="moLich('${id}')">📅</button>` +
+    `<input type="date" class="an" id="${id}_lich" tabindex="-1" aria-hidden="true" onchange="chonLich('${id}')"></span>`;
+}
+function goNgay(e) { if (/^\d{8}$/.test(e.value)) e.value = e.value.slice(0, 2) + '/' + e.value.slice(2, 4) + '/' + e.value.slice(4); }
+function moLich(id) { const l = $(id + '_lich'); const v = iso($(id).value); l.value = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; try { l.showPicker(); } catch (e) { l.focus(); l.click(); } }
+function chonLich(id) { const v = $(id + '_lich').value; if (v) { $(id).value = fmt(v); kiemTraTre(); } }
+function loiVn(s) { return vn(s).replace(/dạng năm-tháng-ngày, ví dụ \d{2}\/\d{2}\/\d{4}/g, 'dạng ngày/tháng/năm, ví dụ 15/12/2026').replace(/dạng năm-tháng-ngày/g, 'dạng ngày/tháng/năm'); }
 
 /* ============ TRẠNG THÁI ============ */
 let DM = null;           // danh mục
@@ -352,19 +380,20 @@ function veNhap() {
       </section>
       <section class="card pad"><h2>2. Thời gian và người tham gia</h2>
         <div class="g3">
-          <label class="f">Ngày nhà thầu tự KCS<input type="date" id="f_NGAY_KCS" value="${esc(d.NGAY_KCS || '')}"></label>
+          <label class="f">Ngày nhà thầu tự KCS${oNgay('f_NGAY_KCS', d.NGAY_KCS)}</label>
           <label class="f">Người KCS (nhà thầu)<select id="f_NGUOI_KCS">${opt(kcs, 'MA_NS', x => x.HO_TEN + ' – ' + x.CHUC_VU, d.NGUOI_KCS)}</select></label>
           <label class="f">Đại diện TVGS<select id="f_DAI_DIEN_TVGS">${opt(tvgs, 'MA_NS', x => x.HO_TEN + ' – ' + x.CHUC_VU, d.DAI_DIEN_TVGS)}</select></label>
-          <label class="f">Ngày nghiệm thu<input type="date" id="f_NGAY_NGHIEM_THU" value="${esc(d.NGAY_NGHIEM_THU || '')}"></label>
+          <label class="f">Ngày nghiệm thu${oNgay('f_NGAY_NGHIEM_THU', d.NGAY_NGHIEM_THU)}</label>
           <label class="f">Giờ bắt đầu (vd 08h00)<input id="f_GIO_BAT_DAU" value="${esc(d.GIO_BAT_DAU || '')}"></label>
           <label class="f">Giờ kết thúc (vd 09h30)<input id="f_GIO_KET_THUC" value="${esc(d.GIO_KET_THUC || '')}"></label>
         </div>
       </section>
       <section class="card pad"><div style="display:flex;justify-content:space-between;align-items:center"><h2>3. Kết quả kiểm tra từng mục</h2>
-        <button class="btn sm" onclick="tatCaDat()">Đánh dấu tất cả Đạt</button></div>
+        <label class="tatca" title="Tích khi tất cả tiêu chí đều đạt"><input type="checkbox" id="ckTatCa" onchange="tatCaDat(this.checked)" ${khoa ? 'disabled' : ''}>Tất cả tiêu chí Đạt</label></div>
         <div class="scroll"><table class="ck" id="bangCk"></table></div>
         <div class="g2" style="margin-top:12px">
-          <label class="f">Kết luận<select id="f_KET_LUAN"><option value="">— chọn —</option><option ${d.KET_LUAN === 'Đạt' ? 'selected' : ''}>Đạt</option><option ${d.KET_LUAN === 'Không đạt' ? 'selected' : ''}>Không đạt</option></select></label>
+          <div class="f" style="display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:#45485A"><span>Kết luận <span class="tag">TỰ ĐỘNG</span></span>
+            <div id="hienKL" class="kl" role="status" aria-live="polite"></div><input type="hidden" id="f_KET_LUAN" value="${esc(d.KET_LUAN || '')}"></div>
           <label class="f"><span>Ghi chú nội bộ <span class="tag">KHÔNG IN RA BIÊN BẢN</span></span><textarea id="f_GHI_CHU" rows="2">${esc(d.GHI_CHU || '')}</textarea></label>
         </div>
       </section>
@@ -373,13 +402,14 @@ function veNhap() {
         <button class="btn" onclick="luu(true)" ${khoa ? 'disabled' : ''}>Lưu nháp</button>
         <button class="btn" onclick="hoiAi()">AI soát lỗi</button>
         <button class="btn pri" onclick="luu(false)" ${khoa ? 'disabled' : ''}>Kiểm tra &amp; lưu</button>
-        <button class="btn ok" id="nutPdf" onclick="inPdf()" ${d.MA_DOT && ['Đã kiểm tra', 'Đã xuất PDF'].includes(d.TRANG_THAI) ? '' : 'disabled'}>Tạo PDF</button>
+        <button class="btn ok" id="nutPdf" onclick="inPdf()" ${d.MA_DOT && ['Đã kiểm tra', 'Đã xuất PDF'].includes(d.TRANG_THAI) ? '' : 'disabled'}>⬇ Xuất PDF</button>
       </div>
     </div>
     <aside style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:16px;position:sticky;top:70px">
+      ${vePdfMoi(d)}
       <section class="card pad"><h2>Kiểm tra quy tắc</h2><div id="kq"><p class="small muted">Nhập thông tin, máy sẽ tự kiểm tra.</p></div></section>
       <section class="card pad"><h2>AI soát lỗi</h2><div id="kqAi"><p class="small muted">Bấm "AI soát lỗi" để Claude đọc lại đợt này.</p></div></section>
-      ${d.nhatKy ? `<section class="card pad"><h2>Lịch sử đợt</h2>${d.nhatKy.map(n => `<div class="small" style="padding:6px 0;border-bottom:1px solid #EDF0F4"><b>${esc(n.HANH_DONG)}</b> · ${esc(n.THOI_GIAN)}<br><span class="muted">${esc(n.NGUOI_DUNG)}: ${esc(n.NOI_DUNG)}</span></div>`).join('') || '<p class="small muted">Chưa có.</p>'}</section>` : ''}
+      ${d.nhatKy ? `<section class="card pad"><h2>Lịch sử đợt</h2>${d.nhatKy.map(n => `<div class="small" style="padding:6px 0;border-bottom:1px solid #EDF0F4"><b>${esc(n.HANH_DONG)}</b> · ${esc(vn(n.THOI_GIAN))}<br><span class="muted">${esc(n.NGUOI_DUNG)}: ${esc(vn(n.NOI_DUNG))}</span></div>`).join('') || '<p class="small muted">Chưa có.</p>'}</section>` : ''}
     </aside>
   </div>`;
   veChecklist(d.KET_QUA_KIEM_TRA || []);
@@ -399,12 +429,29 @@ function veChecklist(kq) {
       <td><input class="gc" value="${esc(tim(m).gc || '')}"></td></tr>`).join('') + '</tbody>'
     : '<tr><td class="muted">Loại công việc này chưa có mục kiểm tra. Thêm ở màn hình Danh mục.</td></tr>';
   $('bangCk').querySelectorAll('input').forEach(e => e.addEventListener('change', kiemTraTre));
+  goiYKetLuan();
 }
-function tatCaDat() { document.querySelectorAll('#bangCk input[value=DAT]').forEach(e => e.checked = true); goiYKetLuan(); kiemTraTre(); }
+/* Tích: đánh Đạt cho mọi tiêu chí. Bỏ tích: xoá các ô Đạt (giữ Không đạt, NA). */
+function tatCaDat(bat) {
+  bat = bat !== false;
+  document.querySelectorAll('#bangCk input[value=DAT]').forEach(e => { if (bat) e.checked = true; else if (e.checked) e.checked = false; });
+  goiYKetLuan(); kiemTraTre();
+}
+/* Kết luận tự động: có mục Không đạt -> Không đạt; đánh giá đủ, không mục nào Không đạt -> Đạt; còn thiếu -> để trống */
 function goiYKetLuan() {
-  const ds = docChecklist();
-  if (ds.some(x => x.kq === 'KHONG_DAT')) $('f_KET_LUAN').value = 'Không đạt';
-  else if (ds.length && ds.every(x => x.kq)) $('f_KET_LUAN').value = 'Đạt';
+  const hang = [...document.querySelectorAll('#bangCk tr[data-ma]')];
+  const kq = hang.map(tr => (tr.querySelector('input[type=radio]:checked') || {}).value || '');
+  const kl = !hang.length ? '' : kq.includes('KHONG_DAT') ? 'Không đạt' : kq.every(Boolean) ? 'Đạt' : '';
+  $('f_KET_LUAN').value = kl;
+  const h = $('hienKL');
+  if (h) {
+    const con = kq.filter(v => !v).length;
+    h.className = 'kl' + (kl === 'Đạt' ? ' kl-dat' : kl ? ' kl-ko' : '');
+    h.textContent = kl === 'Đạt' ? '✔ Đạt – đồng ý nghiệm thu' : kl ? '✖ Không đạt – có tiêu chí không đạt'
+      : hang.length ? 'Còn ' + con + ' tiêu chí chưa đánh giá' : 'Loại công việc này chưa có tiêu chí kiểm tra';
+  }
+  const t = $('ckTatCa');
+  if (t) t.checked = hang.length > 0 && kq.every(v => v === 'DAT');
 }
 function docChecklist() {
   return [...document.querySelectorAll('#bangCk tr[data-ma]')].map(tr => {
@@ -416,13 +463,14 @@ function docForm() {
   const o = { MA_DOT: S.dot && S.dot.MA_DOT };
   ['MA_HM', 'MA_LCV', 'VI_TRI', 'NGAY_KCS', 'NGUOI_KCS', 'NGAY_NGHIEM_THU', 'GIO_BAT_DAU', 'GIO_KET_THUC', 'DAI_DIEN_TVGS', 'KET_LUAN', 'GHI_CHU']
     .forEach(k => o[k] = $('f_' + k).value.trim());
+  o.NGAY_KCS = iso(o.NGAY_KCS); o.NGAY_NGHIEM_THU = iso(o.NGAY_NGHIEM_THU);
   o.KET_QUA_KIEM_TRA = docChecklist();
   return o;
 }
 function veKetQuaKiemTra(kt) {
   $('kq').innerHTML = (kt.loi.length + kt.canhBao.length ? `<div class="small muted">${kt.loi.length} lỗi · ${kt.canhBao.length} cảnh báo</div>` : '') +
-    kt.loi.map(s => `<div class="msg m-err"><b>Lỗi:</b> ${esc(s)}</div>`).join('') +
-    kt.canhBao.map(s => `<div class="msg m-warn"><b>Cảnh báo:</b> ${esc(s)}</div>`).join('') +
+    kt.loi.map(s => `<div class="msg m-err"><b>Lỗi:</b> ${esc(loiVn(s))}</div>`).join('') +
+    kt.canhBao.map(s => `<div class="msg m-warn"><b>Cảnh báo:</b> ${esc(loiVn(s))}</div>`).join('') +
     (kt.loi.length ? '' : '<div class="msg m-ok">Không có lỗi. Có thể lưu và in.</div>');
 }
 let _hen;
@@ -439,13 +487,44 @@ async function luu(nhap) {
     veNhap();
   } catch (e) { baoLoi(e); }
 }
+/* Tạo PDF: máy chủ gửi PDF về thẳng web app -> tự tải về máy. Không cần mở link Drive. */
+let PDF_MOI = null;   // {ten, base64, html, url, loiLuu, MA_DOT}
 async function inPdf() {
   try {
     const r = await api('taoPdf', { MA_DOT: S.dot.MA_DOT, vanBan: ['YCNT', 'KT', 'NTCV'] });
-    toast('Đã tạo ' + r.ten);
-    window.open(r.url, '_blank');
+    PDF_MOI = Object.assign({ MA_DOT: S.dot.MA_DOT }, r);
+    taiPdf();
+    toast('Đã xuất ' + r.ten + (r.url ? ' (đã lưu bản sao trên Drive)' : ''), 5000);
     S.dot = await api('layDot', { MA_DOT: S.dot.MA_DOT }); veNhap();
   } catch (e) { baoLoi(e); }
+}
+function taiPdf() {
+  if (!PDF_MOI) return;
+  const bin = atob(PDF_MOI.base64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+  const a = document.createElement('a'); a.href = url; a.download = PDF_MOI.ten;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function xemInPdf() {
+  if (!PDF_MOI) return;
+  const w = window.open('', '_blank');
+  if (!w) return toast('Trình duyệt chặn cửa sổ mới. Chị cho phép cửa sổ bật lên rồi bấm lại.', 6000);
+  w.document.open(); w.document.write(PDF_MOI.html.replace('</body>', '<script>setTimeout(function(){print()},400)<\/script></body>')); w.document.close();
+}
+function vePdfMoi(d) {
+  if (!PDF_MOI || !d || PDF_MOI.MA_DOT !== d.MA_DOT) return '';
+  return `<section class="card pad" style="border:1px solid #9FDDBF;background:var(--la-nhat)">
+    <h2 style="color:var(--la-dam)">✔ Đã xuất PDF</h2>
+    <p class="small" style="margin:4px 0 10px">${esc(PDF_MOI.ten)}<br><span class="muted">File đã tự tải về thư mục <b>Downloads</b> của máy.</span></p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <button class="btn ok sm" onclick="taiPdf()">⬇ Tải lại PDF</button>
+      <button class="btn sm" onclick="xemInPdf()">🖨 Xem &amp; in</button>
+      ${PDF_MOI.url ? `<a class="btn sm" href="${esc(PDF_MOI.url)}" target="_blank" style="text-decoration:none;display:inline-flex;align-items:center">Mở bản trên Drive</a>` : ''}
+    </div>
+    ${PDF_MOI.loiLuu ? `<div class="msg m-warn">${esc(PDF_MOI.loiLuu)}</div>` : ''}
+  </section>`;
 }
 async function hoiAi() {
   $('kqAi').innerHTML = '<p class="small muted">AI đang đọc…</p>';
@@ -453,7 +532,7 @@ async function hoiAi() {
     const r = await api('aiSoatLoi', docForm(), true);
     const lop = { LOI: 'm-err', CANH_BAO: 'm-warn', GOI_Y: 'm-info' }, nhan = { LOI: 'Nghi sai', CANH_BAO: 'Cảnh báo', GOI_Y: 'Gợi ý' };
     $('kqAi').innerHTML = `<p class="small">${esc(r.tomTat)}</p>` +
-      (r.nhanXet || []).map(x => `<div class="msg ${lop[x.mucDo] || 'm-info'}"><b>${nhan[x.mucDo] || ''} · ${esc(x.truong)}:</b> ${esc(x.noiDung)}</div>`).join('') +
+      (r.nhanXet || []).map(x => `<div class="msg ${lop[x.mucDo] || 'm-info'}"><b>${nhan[x.mucDo] || ''} · ${esc(x.truong)}:</b> ${esc(vn(x.noiDung))}</div>`).join('') +
       '<p class="small muted" style="margin-top:8px">AI chỉ gợi ý. Người lập biên bản tự quyết định.</p>';
   } catch (e) { $('kqAi').innerHTML = `<div class="msg m-err">${esc(e.message || e)}</div>`; }
 }
@@ -523,7 +602,7 @@ async function veNhatKy() {
     const ds = await api('layNhatKy', { gioiHan: 300 }, true);
     $('app').innerHTML = `<div class="top"><div><h1>Nhật ký thay đổi</h1><p class="sub">300 dòng mới nhất. Lưu ở sheet NHAT_KY.</p></div></div>
     <div class="card scroll"><table style="min-width:760px"><thead><tr><th>Thời gian</th><th>Người</th><th>Việc</th><th>Bảng</th><th>Mã</th><th>Nội dung</th></tr></thead>
-    <tbody>${ds.map(n => `<tr><td class="small">${esc(n.THOI_GIAN)}</td><td class="small">${esc(n.NGUOI_DUNG)}</td><td>${esc(n.HANH_DONG)}</td><td class="small">${esc(n.BANG)}</td><td><b>${esc(n.MA_BAN_GHI)}</b></td><td class="small">${esc(n.NOI_DUNG)}</td></tr>`).join('')}</tbody></table></div>`;
+    <tbody>${ds.map(n => `<tr><td class="small">${esc(vn(n.THOI_GIAN))}</td><td class="small">${esc(n.NGUOI_DUNG)}</td><td>${esc(n.HANH_DONG)}</td><td class="small">${esc(n.BANG)}</td><td><b>${esc(n.MA_BAN_GHI)}</b></td><td class="small">${esc(vn(n.NOI_DUNG))}</td></tr>`).join('')}</tbody></table></div>`;
   } catch (e) { baoLoi(e); }
 }
 

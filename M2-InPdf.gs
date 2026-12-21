@@ -9,7 +9,11 @@
 
 const MAU_KT = { VK: 'Mẫu số 016', CT: 'Mẫu số 017', BT: 'Mẫu số 018' };
 
-/** d = {MA_DOT, vanBan:['YCNT','KT','NTCV']} -> {url, ten} */
+/**
+ * d = {MA_DOT, vanBan:['YCNT','KT','NTCV']} -> {ten, base64, html, url, loiLuu, canhBao}
+ * [Cập nhật] PDF luôn được gửi thẳng về web app (base64) để tải về máy, không cần quyền Drive.
+ * Lưu bản sao lên Drive chỉ là "cố gắng": người dùng không có quyền vào thư mục chung thì bỏ qua, không báo lỗi.
+ */
 function taoPdf(d) {
   const dot = timDot_(d.MA_DOT);
   if (dot.TRANG_THAI === TT.HUY) throw new Error('Đợt đã huỷ.');
@@ -26,11 +30,17 @@ function taoPdf(d) {
   const ten = (dot.MA_DOT + '_' + ctx.lcv.MA_LCV + '_' + dot.VI_TRI + '_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmm'))
     .replace(/[\\/:*?"<>|]+/g, '-') + '.pdf';
   const pdf = Utilities.newBlob(html, 'text/html', 'tam.html').getAs('application/pdf').setName(ten);
-  const file = thuMucPdf_().createFile(pdf);
 
-  ghiDong_(SHEET.DOT_NGHIEM_THU, { _dong: dot._dong, TRANG_THAI: TT.DA_PDF, LINK_PDF: file.getUrl() });
-  ghiNhatKy_('Tạo PDF', SHEET.DOT_NGHIEM_THU, dot.MA_DOT, ten + ' | ' + vanBan.join(', '));
-  return { url: file.getUrl(), ten: ten, canhBao: kt.canhBao };
+  // Lưu bản sao lên Drive nếu được; không được thì vẫn trả PDF về web app để tải
+  let url = '', loiLuu = '';
+  try { url = thuMucPdf_().createFile(pdf).getUrl(); }
+  catch (e) { loiLuu = 'Không lưu được bản sao lên Drive (' + (e.message || e) + '). PDF vẫn tải về máy bình thường.'; }
+
+  const capNhat = { _dong: dot._dong, TRANG_THAI: TT.DA_PDF };
+  if (url) capNhat.LINK_PDF = url;
+  ghiDong_(SHEET.DOT_NGHIEM_THU, capNhat);
+  ghiNhatKy_('Tạo PDF', SHEET.DOT_NGHIEM_THU, dot.MA_DOT, ten + ' | ' + vanBan.join(', ') + (url ? ' | đã lưu Drive' : ' | chỉ tải về máy'));
+  return { ten: ten, base64: Utilities.base64Encode(pdf.getBytes()), html: html, url: url, loiLuu: loiLuu, canhBao: kt.canhBao };
 }
 
 /** Thư mục lưu PDF: lấy từ CAU_HINH.THU_MUC_PDF_ID, chưa có thì tạo mới và ghi lại ID */
@@ -38,7 +48,10 @@ function thuMucPdf_() {
   const ch = docBang_(SHEET.CAU_HINH);
   const dong = ch.find(r => r.KHOA === 'THU_MUC_PDF_ID');
   if (dong && dong.GIA_TRI) {
-    try { return DriveApp.getFolderById(dong.GIA_TRI); } catch (e) { /* ID sai -> tạo mới */ }
+    // [Cập nhật] Có ID mà không mở được (thường do người dùng chưa được chia sẻ thư mục):
+    // báo lỗi để bỏ qua bước lưu Drive, KHÔNG tạo thư mục mới đè lên ID chung của nhóm.
+    try { return DriveApp.getFolderById(dong.GIA_TRI); }
+    catch (e) { throw new Error('chưa có quyền vào thư mục PDF chung, nhờ chủ Sheet chia sẻ thư mục HO_SO_NGHIEM_THU_PDF'); }
   }
   const f = DriveApp.createFolder('HO_SO_NGHIEM_THU_PDF');
   if (dong) ghiDong_(SHEET.CAU_HINH, { _dong: dong._dong, GIA_TRI: f.getId() });
